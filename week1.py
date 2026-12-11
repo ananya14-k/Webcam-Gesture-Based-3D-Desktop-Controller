@@ -18,10 +18,7 @@ with HandLandmarker.create_from_options(options) as landmarker:
     capture = cv.VideoCapture(0)
     while True:
         isTrue, frame= capture.read()
-<<<<<<< HEAD
         frame = cv.flip(frame, 1)
-=======
->>>>>>> 2d6e610288432f1ef2b266d5f78768df50cd1fc7
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):
             break

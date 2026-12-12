@@ -45,7 +45,6 @@ def is_pointing(landmarks) -> bool:
         and angles["ring"] < 115.0
         and angles["pinky"] < 115.0
     )
-
     # Guard against pinch
     palm_scale = np.linalg.norm(pts[9] - pts[0])
     if palm_scale < 1e-6:
@@ -54,6 +53,22 @@ def is_pointing(landmarks) -> bool:
     not_pinching = pinch_dist > 0.35
 
     return bool(index_extended and others and not_pinching)
+
+def is_pinch(landmarks,pinch_threshold:float=0.25)->bool:
+    pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    if pts.shape[0] < 21:
+        return False
+    palm_scale = np.linalg.norm(pts[9] - pts[0])
+    if palm_scale < 1e-6:
+        return False
+    tip_distance=np.linalg.norm(pts[4]-pts[8])
+    pinch=tip_distance/palm_scale
+    index_angle=angle_deg(pts[5],pts[6],pts[8])
+    index_not_straight=index_angle<160.0
+    return bool((pinch<pinch_threshold) and index_not_straight)
+    
+    
+
 
 with HandLandmarker.create_from_options(options) as landmarker:
     print("HandLandmarker initialized successfully from:", model_path)
@@ -103,6 +118,10 @@ with HandLandmarker.create_from_options(options) as landmarker:
             #display pointing
             label="POINTING" if is_pointing(hand_pixels) else "..."
             cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pointing(hand_pixels) else (200,200,200),2,)
+            #display pinch
+            label="PINCH" if is_pinch(hand_pixels) else "..."
+            cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pinch(hand_pixels) else (200,200,200),2,)
+
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):
             break

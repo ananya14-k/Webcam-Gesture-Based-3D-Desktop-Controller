@@ -104,3 +104,15 @@ Formation of an angle means that there is going to be one vector that goes down 
 How It Shows Up in Your FunctionIn _angle_deg(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:   Each point (a, b, c) is a small 1D array holding one landmark's coordinates—like [x, y] (shape (2,)) or [x, y, z] (shape (3,)).: np.ndarray after a, b, and c is just a type hint telling readers and editors (like VS Code) what kind of object those parameters are expected to be. Python doesn't enforce type hints at runtime—they're there for clarity.   Why Use np.ndarray Instead of a Plain Python List?If a and b are plain Python lists like [120.0, 240.0] and [140.0, 200.0], doing a - b raises a TypeError because Python doesn't know how to subtract two lists element-by-element.With np.ndarray:v1 = a - b subtracts x from x and y from y in one shot ([120 - 140, 240 - 200] → [-20.0, 40.0]).np.linalg.norm(v1) computes the vector's length ($\sqrt{x^2 + y^2}$) directly.np.dot(v1, v2) computes the dot product cleanly.Quick Mental ModelPython list ([x, y]): A general container of items.np.ndarray: A numerical vector/matrix built for fast coordinate and linear-algebra math.   
 n1 = np.linalg.norm(v1) computes the length (magnitude) of the vector v1—that is, the straight-line Euclidean distance from the origin (0, 0) to point v1 = (dx, dy).   
 cos_theta = np.clip(cos_theta, -1.0, 1.0) clamps (restricts) cos_theta so it stays strictly inside the valid range [-1.0, 1.0].
+
+2.Tip-to-tip closeness: The thumb tip (4) and index tip (8) are close together.
+Scale normalization (crucial): Raw pixel distance changes if you move your hand closer to or farther from the webcam. To make it distance-invariant, divide dist(lm[4], lm[8]) by a palm scale reference—such as the distance from wrist (0) to middle MCP (9) (or 0 to 5).
+Avoid open-palm / pointing false positives: When the index finger is straight/extended (angle_deg(pts[5], pts[6], pts[8]) is large, e.g., > 150°), your thumb and index can occasionally pass near each other while still looking like pointing or an open hand. Requiring the index finger not to be fully straight (or requiring a tight pinch_ratio) keeps Pinch crisp and distinct from Pointing.
+
+
+#PROBLEM ENCOUNTERED 
+pinch angle for index 155 is too greater it can be closer to 180
+thumbs up and fist were also being targeting as pinching.
+tried changing threshhold to 0.25 then instead of pinch/pinch threshhold changed it to pinch<pinch threshhold and it workd.
+
+

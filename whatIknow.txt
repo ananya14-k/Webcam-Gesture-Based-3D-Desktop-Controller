@@ -38,3 +38,52 @@ with HandLandmarker.create_from_options(options) as landmarker:
             break
         capture.release()
         cv.destroyAllWindows()
+
+
+Why: OpenCV reads webcam frames as NumPy arrays with channels ordered BGR (Blue, Green, Red), while MediaPipe expects standard RGB (Red, Green, Blue) so its model interprets colors properly.
+
+Result: Creates a new RGB NumPy array (rgb_frame) without altering frame (so cv.imshow('WebCam', frame) still displays your mirrored BGR image normally).
+
+landmarker doesn't take a raw OpenCV/NumPy image directly—it expects a MediaPipe mp.Image wrapper that pairs the pixel buffer with its color format.
+image_format=mp.ImageFormat.SRGB tells MediaPipe the incoming pixel layout is sRGB (3 channels, RGB order).
+
+data=rgb_frame passes the actual (height, width, 3) uint8 array from Line 1.
+
+Because you configured HandLandmarker with running_mode=VisionRunningMode.VIDEO, detect_for_video is the method used for sequential video/webcam frames (using temporal tracking across frames rather than treating each frame as an isolated photo).
+mp_image is the wrapped frame from Line 2.
+
+timestamp_ms is an integer timestamp in milliseconds that must strictly increase from one frame to the next (otherwise MediaPipe will complain about non-monotonic timestamps).
+
+detection_result stores the output for that frame—containing detected hand landmarks (normalized x, y, z coordinates for each of the 21 points), world landmarks, and handedness (Left / Right) if hands are found.
+
+BIG OVERVIEW.
+Think of your script as a real-time assembly line running inside a while True loop:
+
+Setup (before the loop): Load the .task model file, configure MediaPipe for sequential video frames, and open your webcam + timer.
+
+Capture & Orient: Grab one frame from the camera, make sure it's valid, and mirror it horizontally so moving your hand right moves things right on screen.
+
+Time-Stamp & Convert: Compute a strictly increasing millisecond timestamp and convert the image from OpenCV's BGR order to MediaPipe's RGB format.
+
+Infer & Display: Hand the frame + timestamp to landmarker.detect_for_video(...) to get detection_result, draw the window with cv.imshow, and listen for 'q' to quit cleanly
+
+OVERVIEW OVER 
+
+
+static_image_mode: It is used to specify whether the input images must be treated as static images or as a video stream. The default value is False.
+model_complexity: It is used to specify the complexity of the pose landmark model: 0, 1, or 2. As the model complexity of the model increases the landmark accuracy and latency increase. The default value is 1.
+smooth_landmarks: This parameter is used to reduce the jitter in the prediction by filtering pose landmarks across different input images. The default value is True.
+min_detection_confidence: It is used to specify the minimum confidence value with which the detection from the person-detection model needs to be considered as successful. Can specify a value in [0.0,1.0]. The default value is 0.5.
+min_tracking_confidence: It is used to specify the minimum confidence value with which the detection from the landmark-tracking model must be considered as successful. Can specify a value in [0.0,1.0]. The default value is 0.5.
+Normalized [0.0, 1.0] Coordinates:
+MediaPipe HandLandmarker returns each landmark's x and y normalized to the image's width and height (0.0 is the left/top edge, 1.0 is the right/bottom edge). That makes the model resolution-independent, but OpenCV drawing and gesture math (like pixel distances or angles) usually want actual pixel positions.
+
+Nesting Structure of detection_result.hand_landmarks:
+
+Outer list: one entry per detected hand (0, 1, or up to num_hands—2 in your code).
+
+Inner list: 21 landmarks (index 0 to 20), where each landmark object lm has .x, .y, and .z.
+
+Scaling to Frame Pixels:
+From frame.shape, you get (height, width, channels) (note that height comes first and width second). Multiplying lm.x * width and lm.y * height maps normalized values back onto your webcam frame, and int(...) converts them to integer pixel coordinates (cx, cy) required by functions like cv.circle and cv.line.
+

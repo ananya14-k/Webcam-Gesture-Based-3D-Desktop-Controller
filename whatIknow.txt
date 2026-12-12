@@ -120,3 +120,6 @@ if elif else used
 
 fist 145 degree was a problem had to extend it to 160 
 
+it was taking thumbs up as fist 
+thumb tucked i.e its distance was also compared to a ratio to make sure that doesnt happen
+

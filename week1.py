@@ -103,6 +103,9 @@ def is_open_palm(landmarks, extension_threshold: float = 148.0) -> bool:
     return bool(all_extended and not_pinching)
 def is_closed_fist(landmarks,curl_threshold: float= 115.0)->bool:
     pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    palm_scale = np.linalg.norm(pts[9] - pts[0])
+    if palm_scale < 1e-6:
+        return False
     if pts.shape[0] < 21:
         return False
 
@@ -125,7 +128,43 @@ def is_closed_fist(landmarks,curl_threshold: float= 115.0)->bool:
     )
     thumb_angle = angle_deg(pts[2], pts[3], pts[4])
     thumb_not_extended=thumb_angle<160.0
-    return bool(curled and thumb_not_extended)
+    thumb_dist_ratio = np.linalg.norm(pts[4] - pts[9]) / palm_scale
+    thumb_tucked = thumb_dist_ratio < 0.85
+
+    return bool(curled and thumb_not_extended and thumb_tucked)
+
+def is_peace_sign(landmarks,extension_threshold:float=148.0,curl_threshold:float=115.0)->bool:
+    pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    if pts.shape[0] < 21:
+        return False
+
+    # MCP, PIP, TIP
+    joints = {
+        "index": (pts[5], pts[6], pts[8]),
+        "middle": (pts[9], pts[10], pts[12]),
+        "ring": (pts[13], pts[14], pts[16]),
+        "pinky": (pts[17], pts[18], pts[20]),
+    }
+    angles = {
+        name: angle_deg(mcp, pip, tip)
+        for name, (mcp, pip, tip) in joints.items()
+    }
+    index_extended = angles["index"] > extension_threshold
+    middle_extended=angles["middle"]>extension_threshold
+    
+    others = (angles["ring"] < curl_threshold
+        and angles["pinky"] < curl_threshold
+    )
+    # Guard against pinch
+    palm_scale = np.linalg.norm(pts[9] - pts[0])
+    if palm_scale < 1e-6:
+        return False
+    pinch_dist = np.linalg.norm(pts[4] - pts[8]) / palm_scale
+    not_pinching = pinch_dist > 0.35
+
+    return bool(index_extended and middle_extended and others and not_pinching)
+
+
     
     
 
@@ -176,21 +215,18 @@ with HandLandmarker.create_from_options(options) as landmarker:
         # for hand_landmarks in detection_result.hand_landmarks:
             mp_drawing.draw_landmarks(frame,hand_landmarks,mp_hands.HAND_CONNECTIONS,landmark_style,connection,)
             if is_pointing(hand_pixels):
-                label="POINTING" 
-                #display pointing
-                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pointing(hand_pixels) else (200,200,200),2,)
-                #display pinch
+                label, color = "POINTING", (0, 255, 255)
             elif is_pinch(hand_pixels):
-                label="PINCH" 
-                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pinch(hand_pixels) else (200,200,200),2,)
+                label, color = "PINCH", (0, 255, 255)
             elif is_open_palm(hand_pixels):
-                #display open palm
-                label="OPEN PALM"
-                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_open_palm(hand_pixels) else (200,200,200),2,)
+                label, color = "OPEN PALM", (0, 255, 255)
             elif is_closed_fist(hand_pixels):
-                #display closed fist
-                label="CLOSED FIST" 
-                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_closed_fist(hand_pixels) else (200,200,200),2,)
+                label, color = "CLOSED FIST", (0, 255, 255)
+            elif is_peace_sign(hand_pixels):
+                label, color = "PEACE SIGN", (0, 255, 255)
+            else:
+                label, color = "...", (200, 200, 200)
+            cv.putText(frame, label, (20, 45), cv.FONT_HERSHEY_SIMPLEX, 1.0, color, 2)
 
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):

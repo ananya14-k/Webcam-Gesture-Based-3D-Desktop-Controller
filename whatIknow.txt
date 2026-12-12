@@ -118,3 +118,5 @@ tried changing threshhold to 0.25 then instead of pinch/pinch threshhold changed
 even when pointing there was overlap of pointing and open palm
 if elif else used
 
+fist 145 degree was a problem had to extend it to 160 
+

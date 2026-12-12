@@ -101,6 +101,31 @@ def is_open_palm(landmarks, extension_threshold: float = 148.0) -> bool:
     not_pinching = pinch_dist > 0.35
 
     return bool(all_extended and not_pinching)
+def is_closed_fist(landmarks,curl_threshold: float= 115.0)->bool:
+    pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    if pts.shape[0] < 21:
+        return False
+
+    # MCP, PIP, TIP
+    joints = {
+        "index": (pts[5], pts[6], pts[8]),
+        "middle": (pts[9], pts[10], pts[12]),
+        "ring": (pts[13], pts[14], pts[16]),
+        "pinky": (pts[17], pts[18], pts[20]),
+    }
+    angles = {
+        name: angle_deg(mcp, pip, tip)
+        for name, (mcp, pip, tip) in joints.items()
+    }
+    curled = (
+        angles["index"]<115.0 
+        and angles["middle"] < 115.0
+        and angles["ring"] < 115.0
+        and angles["pinky"] < 115.0
+    )
+    thumb_angle = angle_deg(pts[2], pts[3], pts[4])
+    thumb_not_extended=thumb_angle<160.0
+    return bool(curled and thumb_not_extended)
     
     
 
@@ -160,8 +185,12 @@ with HandLandmarker.create_from_options(options) as landmarker:
                 cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pinch(hand_pixels) else (200,200,200),2,)
             elif is_open_palm(hand_pixels):
                 #display open palm
-                label="OPEN PALM" if is_open_palm else "..."
+                label="OPEN PALM"
                 cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_open_palm(hand_pixels) else (200,200,200),2,)
+            elif is_closed_fist(hand_pixels):
+                #display closed fist
+                label="CLOSED FIST" 
+                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_closed_fist(hand_pixels) else (200,200,200),2,)
 
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):

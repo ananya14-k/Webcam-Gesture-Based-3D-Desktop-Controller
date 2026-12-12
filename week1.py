@@ -56,7 +56,7 @@ with HandLandmarker.create_from_options(options) as landmarker:
                 cy=int(l.y*height)
                 hand_pixels.append((cx,cy))
             all_hand_pixels.append(hand_pixels)
-        # for hand_landmarks in detection_result.hand_landmarks:
+        for hand_landmarks in detection_result.hand_landmarks:
             mp_drawing.draw_landmarks(frame,hand_landmarks,mp_hands.HAND_CONNECTIONS,landmark_style,connection,)
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):

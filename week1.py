@@ -13,6 +13,48 @@ options = HandLandmarkerOptions(
     running_mode=VisionRunningMode.VIDEO,
     num_hands=2,
 )
+def angle_deg(a:np.ndarray,b:np.ndarray,c:np.ndarray,)->float:
+    v1=a-b
+    v2=c-b
+    n1=np.linalg.norm(v1)
+    n2=np.linalg.norm(v2)
+    if n1<1e-6 or n2<1e-6:
+        return 0.0
+    cos_theta=np.dot(v1,v2)/(n1*n2)
+    cos_theta=np.clip(cos_theta,-1.0,1.0)
+    return float(np.degrees(np.arccos(cos_theta)))
+def is_pointing(landmarks) -> bool:
+    pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    if pts.shape[0] < 21:
+        return False
+
+    # MCP, PIP, TIP
+    joints = {
+        "index": (pts[5], pts[6], pts[8]),
+        "middle": (pts[9], pts[10], pts[12]),
+        "ring": (pts[13], pts[14], pts[16]),
+        "pinky": (pts[17], pts[18], pts[20]),
+    }
+    angles = {
+        name: angle_deg(mcp, pip, tip)
+        for name, (mcp, pip, tip) in joints.items()
+    }
+    index_extended = angles["index"] > 150.0
+    others = (
+        angles["middle"] < 115.0
+        and angles["ring"] < 115.0
+        and angles["pinky"] < 115.0
+    )
+
+    # Guard against pinch
+    palm_scale = np.linalg.norm(pts[9] - pts[0])
+    if palm_scale < 1e-6:
+        return False
+    pinch_dist = np.linalg.norm(pts[4] - pts[8]) / palm_scale
+    not_pinching = pinch_dist > 0.35
+
+    return bool(index_extended and others and not_pinching)
+
 with HandLandmarker.create_from_options(options) as landmarker:
     print("HandLandmarker initialized successfully from:", model_path)
     #0 represents webcam
@@ -56,8 +98,11 @@ with HandLandmarker.create_from_options(options) as landmarker:
                 cy=int(l.y*height)
                 hand_pixels.append((cx,cy))
             all_hand_pixels.append(hand_pixels)
-        for hand_landmarks in detection_result.hand_landmarks:
+        # for hand_landmarks in detection_result.hand_landmarks:
             mp_drawing.draw_landmarks(frame,hand_landmarks,mp_hands.HAND_CONNECTIONS,landmark_style,connection,)
+            #display pointing
+            label="POINTING" if is_pointing(hand_pixels) else "..."
+            cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pointing(hand_pixels) else (200,200,200),2,)
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):
             break

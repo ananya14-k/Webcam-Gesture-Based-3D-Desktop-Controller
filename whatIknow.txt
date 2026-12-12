@@ -87,3 +87,20 @@ Inner list: 21 landmarks (index 0 to 20), where each landmark object lm has .x, 
 Scaling to Frame Pixels:
 From frame.shape, you get (height, width, channels) (note that height comes first and width second). Multiplying lm.x * width and lm.y * height maps normalized values back onto your webcam frame, and int(...) converts them to integer pixel coordinates (cx, cy) required by functions like cv.circle and cv.line.
 
+
+
+
+
+HANDGESTUREPART 
+There are basically two processes where it's either pixel first or it is landmark first, so there are two approaches to doing this. 
+Pixelsfirst: We're taking the RGB matrices exactly and using them to perform this classification for peace signs, etc. 
+
+Landmark first: We pass it through a much simpler neural network when we have landmarks in order to be able to identify these hand gestures. 
+much simpler. pixels first is difficult due to changes in color shape etc differing from human to human
+feed forward neural networks.
+
+1. Let's talk about pointing. We will have MCP, PIP, and TIP angles. MCP is basically where the finger meets the palm. PIP is the first joint, and TIP is the tip of the finger. These are all as per the image that I will attach of the hand, so that there is better clarity for the angles that we are talking about. For an index finger, the angle is going to be roughly 150 to 180° because it's going to be straight.
+Formation of an angle means that there is going to be one vector that goes down from the PIP, which is like MCP - PIP, and the second vector is going to go forward. It's going to be tip - PIP, and the angle between these vectors is going to be almost 150 to 180° so that we are able to say that it's straight extended. When we talk about the fingers being curled or bent, then this angle at PIP drops quite low, almost less than 115°. 
+How It Shows Up in Your FunctionIn _angle_deg(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:   Each point (a, b, c) is a small 1D array holding one landmark's coordinates—like [x, y] (shape (2,)) or [x, y, z] (shape (3,)).: np.ndarray after a, b, and c is just a type hint telling readers and editors (like VS Code) what kind of object those parameters are expected to be. Python doesn't enforce type hints at runtime—they're there for clarity.   Why Use np.ndarray Instead of a Plain Python List?If a and b are plain Python lists like [120.0, 240.0] and [140.0, 200.0], doing a - b raises a TypeError because Python doesn't know how to subtract two lists element-by-element.With np.ndarray:v1 = a - b subtracts x from x and y from y in one shot ([120 - 140, 240 - 200] → [-20.0, 40.0]).np.linalg.norm(v1) computes the vector's length ($\sqrt{x^2 + y^2}$) directly.np.dot(v1, v2) computes the dot product cleanly.Quick Mental ModelPython list ([x, y]): A general container of items.np.ndarray: A numerical vector/matrix built for fast coordinate and linear-algebra math.   
+n1 = np.linalg.norm(v1) computes the length (magnitude) of the vector v1—that is, the straight-line Euclidean distance from the origin (0, 0) to point v1 = (dx, dy).   
+cos_theta = np.clip(cos_theta, -1.0, 1.0) clamps (restricts) cos_theta so it stays strictly inside the valid range [-1.0, 1.0].

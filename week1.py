@@ -66,6 +66,41 @@ def is_pinch(landmarks,pinch_threshold:float=0.25)->bool:
     index_angle=angle_deg(pts[5],pts[6],pts[8])
     index_not_straight=index_angle<160.0
     return bool((pinch<pinch_threshold) and index_not_straight)
+
+def is_open_palm(landmarks, extension_threshold: float = 148.0) -> bool:
+    pts = np.asarray(landmarks, dtype=np.float32)[:, :2]
+    if pts.shape[0] < 21:
+        return False
+
+    # MCP, PIP, TIP
+    joints = {
+        "index": (pts[5], pts[6], pts[8]),
+        "middle": (pts[9], pts[10], pts[12]),
+        "ring": (pts[13], pts[14], pts[16]),
+        "pinky": (pts[17], pts[18], pts[20]),
+    }
+    angles = {
+        name: angle_deg(mcp, pip, tip)
+        for name, (mcp, pip, tip) in joints.items()
+    }
+    thumb_angle = angle_deg(pts[2], pts[3], pts[4])
+
+    all_extended = (
+        angles["index"] > extension_threshold
+        and angles["middle"] > extension_threshold
+        and angles["ring"] > extension_threshold
+        and angles["pinky"] > extension_threshold
+        and thumb_angle > (extension_threshold - 15.0)
+    )
+
+    palm_scale = np.linalg.norm(pts[9] - pts[0])
+    if palm_scale < 1e-6:
+        return False
+
+    pinch_dist = np.linalg.norm(pts[4] - pts[8]) / palm_scale
+    not_pinching = pinch_dist > 0.35
+
+    return bool(all_extended and not_pinching)
     
     
 
@@ -115,12 +150,18 @@ with HandLandmarker.create_from_options(options) as landmarker:
             all_hand_pixels.append(hand_pixels)
         # for hand_landmarks in detection_result.hand_landmarks:
             mp_drawing.draw_landmarks(frame,hand_landmarks,mp_hands.HAND_CONNECTIONS,landmark_style,connection,)
-            #display pointing
-            label="POINTING" if is_pointing(hand_pixels) else "..."
-            cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pointing(hand_pixels) else (200,200,200),2,)
-            #display pinch
-            label="PINCH" if is_pinch(hand_pixels) else "..."
-            cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pinch(hand_pixels) else (200,200,200),2,)
+            if is_pointing(hand_pixels):
+                label="POINTING" 
+                #display pointing
+                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pointing(hand_pixels) else (200,200,200),2,)
+                #display pinch
+            elif is_pinch(hand_pixels):
+                label="PINCH" 
+                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_pinch(hand_pixels) else (200,200,200),2,)
+            elif is_open_palm(hand_pixels):
+                #display open palm
+                label="OPEN PALM" if is_open_palm else "..."
+                cv.putText(frame,label,(20,45),cv.FONT_HERSHEY_SIMPLEX,1.0,(0,255,255) if is_open_palm(hand_pixels) else (200,200,200),2,)
 
         cv.imshow('WebCam',frame)
         if cv.waitKey(1) & 0xFF == ord('q'):

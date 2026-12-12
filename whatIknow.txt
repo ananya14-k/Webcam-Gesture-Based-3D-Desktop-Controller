@@ -115,4 +115,6 @@ pinch angle for index 155 is too greater it can be closer to 180
 thumbs up and fist were also being targeting as pinching.
 tried changing threshhold to 0.25 then instead of pinch/pinch threshhold changed it to pinch<pinch threshhold and it workd.
 
+even when pointing there was overlap of pointing and open palm
+if elif else used
 

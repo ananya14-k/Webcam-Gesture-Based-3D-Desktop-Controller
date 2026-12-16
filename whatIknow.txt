@@ -117,9 +117,119 @@ tried changing threshhold to 0.25 then instead of pinch/pinch threshhold changed
 
 even when pointing there was overlap of pointing and open palm
 if elif else used
+There were problems in the gesture scene. Even in the demonstration, the fist and pinch are becoming really close, but initially, it was very difficult for me to rectify. Now there is some rectification, but it is not entirely rectified. That was an issue that I faced.
 
+For pinching, a 155° angle was too great for the finger to recognize pinching. It had to be very close to 180° for the pinch to be recognized. That was the angle part that I was struggling with.
+
+Initially, also, thumbs up and fist were being targeted as pinching, so I had to add certain distances in the code to make sure that thumbs up was not being recognized as pinching. Fist is still being recognized as pinching, but I had to change the threshold repeatedly so there was more nuance in differentiating between the two.
+
+I also did not use `if` and `elif` sequences for gesture capturing, because of which it was kind of layering gesture labels on top of one another, and that got really messy to take care of. These were the primary problems that I underwent while doing this.
+
+ 
 fist 145 degree was a problem had to extend it to 160 
 
 it was taking thumbs up as fist 
 thumb tucked i.e its distance was also compared to a ratio to make sure that doesnt happen
 
+#Let's take a moment to explain what's going on here. We have now set up the scene, our camera and the renderer.
+
+There are a few different cameras in three.js. For now, let's use a PerspectiveCamera.
+The first attribute is the field of view. FOV is the extent of the scene that is seen on the display at any given moment. The value is in degrees.
+The second one is the aspect ratio. You almost always want to use the width of the element divided by the height, or you'll get the same result as when you play old movies on a widescreen TV - the image looks squished.
+The next two attributes are the near and far clipping plane. What that means, is that objects further away from the camera than the value of far or closer than near won't be rendered. You don't have to worry about this now, but you may want to use other values in your apps to get better performance.
+Next up is the renderer. In addition to creating the renderer instance, we also need to set the size at which we want it to render our app. It's a good idea to use the width and height of the area we want to fill with our app - in this case, the width and height of the browser window. For performance intensive apps, you can also give setSize smaller values, like window.innerWidth/2 and window.innerHeight/2, which will make the app render at quarter size.
+If you wish to keep the size of your app but render it at a lower resolution, you can do so by calling setSize with false as updateStyle (the third argument). For example, setSize(window.innerWidth/2, window.innerHeight/2, false) will render your app at half resolution, given that your <canvas> has 100% width and height.
+Last but not least, we add the renderer element to our HTML document. This is a <canvas> element the renderer uses to display the scene to us.
+"That's all good, but where's that cube you promised?" Let's add it now.
+
+To create a cube, we need a BoxGeometry. This is an object that contains all the points (vertices) and fill (faces) of the cube. We'll explore this more in the future.
+In addition to the geometry, we need a material to color it. Three.js comes with several materials, but we'll stick to the MeshBasicMaterial for now. All materials take an object of properties which will be applied to them. To keep things very simple, we only supply a color attribute of 0x00ff00, which is green. This works the same way that colors work in CSS or Photoshop (hex colors).
+The third thing we need is a Mesh. A mesh is an object that takes a geometry, and applies a material to it, which we then can insert to our scene, and move freely around.
+By default, when we call scene.add(), the thing we add will be added to the coordinates (0,0,0). This would cause both the camera and the cube to be inside each other. To avoid this, we simply move the camera out a bit
+
+
+This will create a loop that causes the renderer to draw the scene every time the screen is refreshed (on a typical screen this means 60 times per second). If you're new to writing games in the browser, you might say "why don't we just create a setInterval ?" The thing is - we could, but requestAnimationFrame which is internally used in WebGLRenderer has a number of advantages. Perhaps the most important one is that it pauses when the user navigates to another browser tab, hence not wasting their precious processing power and battery life.
+
+#WEBSOCKETS 
+WebSockets give a persistent, bidirectional, full-duplex connection for real-time apps, outperforming HTTP polling and SSE; a Node.js server using the ws library was started.
+
+
+
+Why WebSockets: Real-Time Use Cases
+
+Real-time apps need frequent client-server data exchange; repeated HTTP requests work but a persistent WebSocket connection is better.
+
+Examples: trading apps (index, stock values), messaging web apps like WhatsApp or Telegram, multiplayer games.
+
+Wall Street Journal pages update index data live via WebSockets, shown in the browser Network tab's WebSocket section.
+
+Red messages come from the server; blue ones are sent by the client browser
+
+Inspect plus refresh shows whether any site opens a WebSocket connection
+
+
+
+How HTTP Works and Its Limits
+
+HTTP: client sends request, TCP connection opens, server responds, connection closes; new data needs a new request.
+
+HTTP is unidirectional and stateless; extra data must be resent each request as headers. Fine for most sites like Amazon or Apple.
+
+For real-time chat or trading, constant repeated requests become a nuisance.
+
+
+
+Polling and Server-Sent Events
+
+Short polling sends requests at fixed intervals (e.g., half or one second); empty responses waste a lot of resources.
+
+Long polling waits longer for a response, but after a timeout the request must be resent.
+
+Server-Sent Events (SSE): one-way connection where only the server pushes data, so less suited to chat or trading.
+
+SSE suits Instagram Lives, mass notifications and news broadcasting; ChatGPT uses SSE, not WebSockets.
+
+
+
+How WebSockets Work
+
+WebSockets create a persistent, bidirectional, full-duplex connection, like a phone call where either side can talk anytime.
+
+Client first sends an HTTP handshake request with an Upgrade header; server agrees with status 101 (Switching Protocols).
+
+Interview point: the first WebSocket request is actually an HTTP request
+
+Comparison: HTTP is like email, stateless, unidirectional, half duplex; WebSocket is stateful, bidirectional, full duplex.
+
+
+
+Building a WebSocket Server in Node.js
+
+WebSocket is a protocol usable from many languages (Go, C#); the demo uses Node.js for its npm libraries.
+
+Uses the ws library; created a server folder inside 'websocket AC' with index.js, optional separate client folder.
+
+Initialization of the server project began as the transcript ends.
+https://www.youtube.com/watch?v=favi7avxIag
+
+#CODE 
+connected_clients = set(): Keeps track of every active browser tab (or client) connected to the WebSocket server. A set makes adding and removing clients fast and prevents duplicates.
+ws_loop = None is just a placeholder variable that gets filled once the background WebSocket server starts. Your camera loop uses it later to push gesture updates into that server's task queue from a different thread.
+websockets.serve calls _ws_handler for that client and adds websocket to connected_clients.
+async for _ in websocket: pass waits while the socket stays open (in case the client sends anything or disconnects).
+When you close or refresh the browser tab, the loop exits and the finally block removes that dead socket via .discard(...) so we don't try sending to closed connections.
+list(connected_clients)? Iterating directly over a set while another client connects or disconnects can cause runtime errors; copying to a list snapshots the current clients safely.
+asyncio.gather(..., return_exceptions=True): Sends payload to all connected clients concurrently. If one client drops mid-send, return_exceptions=True prevents a single bad socket from crashing the broadcast for everyone else.
+Your while True: OpenCV loop isn't async, so it calls a regular function send_gesture("closed fist")
+Wraps the string into {"gesture": "closed fist"} so main.js gets a structured message (JSON.parse(event.data)).
+run_coroutine_threadsafe hands a message from your normal camera code to the background WebSocket server safely across threads. Because both run at the same time, queuing the send task this way avoids thread collisions.
+Creates a fresh asyncio loop (new_event_loop) and binds it to the new thread (set_event_loop) and saves it in ws_loop
+websockets.serve(...): Opens the WebSocket listener on ws://localhost:8765 and attaches _ws_handler to incoming connections.
+An unresolved Future acts as a clean "sleep forever while serving" hold so _main() doesn't immediately exit and close the server.
+Marks the thread as a daemon thread so when you press q and exit week1.py, Python doesn't hang waiting on the server thread to shut down.
+Launches the WebSocket server before HandLandmarker and cv.VideoCapture(0) start running.
+Stores the last gesture actually broadcast ("pointing", "pinching", "closed fist", or "peace") so you only send a message when the gesture changes, rather than flooding the socket on every single webcam frame.
+
+
+#PROBLEMS 
+errors in connecting and system ahving blocked mediapipeline
